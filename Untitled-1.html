@@ -1,0 +1,340 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sistem Informasi Rumah Sakit Pro</title>
+
+<style>
+:root {
+  --primary: #2c3e50;
+  --secondary: #3498db;
+  --success: #27ae60;
+  --danger: #e74c3c;
+  --warning: #f39c12;
+  --light: #ecf0f1;
+}
+
+body {
+  font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+  margin: 0;
+  background-color: #f4f7f6;
+  color: #333;
+}
+
+header {
+  background: var(--primary);
+  color: white;
+  padding: 20px;
+  text-align: center;
+  box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+}
+
+.container {
+  max-width: 1000px;
+  margin: 20px auto;
+  padding: 0 20px;
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 20px;
+}
+
+/* Full width for dashboard and table */
+.full-width { grid-column: span 2; }
+
+.card {
+  background: white;
+  padding: 20px;
+  border-radius: 12px;
+  box-shadow: 0 4px 6px rgba(0,0,0,0.05);
+  border-top: 5px solid var(--secondary);
+}
+
+h3 { margin-top: 0; color: var(--primary); border-bottom: 1px solid #eee; padding-bottom: 10px; }
+
+.stats-container { display: flex; gap: 20px; }
+.stat-box { background: var(--light); padding: 10px 20px; border-radius: 8px; flex: 1; text-align: center; }
+.stat-box span { font-size: 24px; font-weight: bold; display: block; color: var(--secondary); }
+
+input, select {
+  width: calc(100% - 22px);
+  padding: 10px;
+  margin: 10px 0;
+  border: 1px solid #ddd;
+  border-radius: 6px;
+}
+
+button {
+  padding: 10px 15px;
+  border: none;
+  border-radius: 6px;
+  background: var(--secondary);
+  color: white;
+  cursor: pointer;
+  font-weight: bold;
+  transition: 0.2s;
+}
+
+button:hover { opacity: 0.9; transform: translateY(-1px); }
+button.btn-delete { background: var(--danger); }
+button.btn-edit { background: var(--warning); }
+button.btn-process { background: var(--success); width: 100%; margin-top: 10px; }
+
+.table-container { overflow-x: auto; }
+.table { width: 100%; border-collapse: collapse; margin-top: 10px; }
+.table th, .table td { padding: 12px; border-bottom: 1px solid #eee; text-align: left; }
+.table th { background: #f8f9fa; color: var(--primary); }
+
+.high { color: var(--danger); font-weight: bold; }
+.medium { color: var(--warning); font-weight: bold; }
+.low { color: var(--success); font-weight: bold; }
+
+.list-display {
+  background: #2c3e50;
+  color: #00ff00;
+  padding: 15px;
+  border-radius: 5px;
+  font-family: 'Courier New', Courier, monospace;
+  font-size: 0.9em;
+  min-height: 20px;
+}
+
+@media (max-width: 768px) {
+  .container { grid-template-columns: 1fr; }
+  .full-width { grid-column: span 1; }
+}
+</style>
+</head>
+
+<body>
+
+<header>
+  <h1>🏥 RS Digital Smart System</h1>
+</header>
+
+<div class="container">
+  
+  <div class="card full-width">
+    <h3>Dashboard Monitor</h3>
+    <div class="stats-container">
+      <div class="stat-box">Total Pasien <span id="total">0</span></div>
+      <div class="stat-box">Antrian IGD <span id="totalQueue">0</span></div>
+      <div class="stat-box">Sistem Status <span style="font-size: 16px; color: green;">ONLINE</span></div>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3 id="formTitle">Registrasi Pasien Baru</h3>
+    <input type="hidden" id="editIndex" value="-1">
+    <input id="nama" placeholder="Nama Lengkap">
+    <input id="umur" type="number" placeholder="Umur">
+    <select id="darurat">
+      <option value="">-- Pilih Tingkat Darurat --</option>
+      <option value="3">Level 3 (Gawat Darurat / High)</option>
+      <option value="2">Level 2 (Mendesak / Medium)</option>
+      <option value="1">Level 1 (Biasa / Low)</option>
+    </select>
+    <button onclick="simpanPasien()" id="btnSimpan">Tambah Pasien</button>
+    <button onclick="resetForm()" id="btnBatal" style="display:none; background:#95a5a6;">Batal</button>
+    <div id="notif" style="margin-top:10px;"></div>
+  </div>
+
+  <div class="card">
+    <h3>Kontrol Antrian IGD (FIFO)</h3>
+    <div class="list-display" id="queueList">Belum ada antrian.</div>
+    <button class="btn-process" onclick="prosesQueue()">Proses Pasien Berikutnya</button>
+  </div>
+
+  <div class="card full-width">
+    <h3>Database Pasien</h3>
+    <div class="table-container">
+      <table class="table" id="tabelPasien">
+        <thead>
+          <tr>
+            <th>Nama</th>
+            <th>Umur</th>
+            <th>Status</th>
+            <th>Aksi</th>
+          </tr>
+        </thead>
+        <tbody id="dataBody">
+          </tbody>
+      </table>
+    </div>
+  </div>
+
+  <div class="card">
+    <h3>Priority Queue (Urutan Penanganan)</h3>
+    <div id="priorityDisplay" class="list-display"></div>
+  </div>
+
+  <div class="card">
+    <h3>Linked List Visualization</h3>
+    <div id="listDisplay" class="list-display"></div>
+  </div>
+
+</div>
+
+<script>
+// DATA STATES
+let pasien = [];
+let queue = [];
+
+// LINKED LIST IMPLEMENTATION
+class Node {
+  constructor(data) {
+    this.data = data;
+    this.next = null;
+  }
+}
+
+class LinkedList {
+  constructor() { this.head = null; }
+  tambah(data) {
+    let node = new Node(data);
+    if (!this.head) { this.head = node; } 
+    else {
+      let temp = this.head;
+      while (temp.next) { temp = temp.next; }
+      temp.next = node;
+    }
+  }
+  refresh() {
+    let temp = this.head;
+    let hasil = "";
+    while (temp) {
+      hasil += `[${temp.data.nama}] → `;
+      temp = temp.next;
+    }
+    return hasil + "NULL";
+  }
+}
+let linkedList = new LinkedList();
+
+// FUNCTIONS
+function updateDashboard() {
+  document.getElementById("total").innerText = pasien.length;
+  document.getElementById("totalQueue").innerText = queue.length;
+  renderTable();
+  renderPriority();
+  renderQueue();
+  document.getElementById("listDisplay").innerHTML = linkedList.refresh();
+}
+
+function simpanPasien() {
+  const nama = document.getElementById("nama").value;
+  const umur = document.getElementById("umur").value;
+  const darurat = parseInt(document.getElementById("darurat").value);
+  const editIndex = document.getElementById("editIndex").value;
+
+  if (!nama || !umur || !darurat) {
+    showNotif("Harap lengkapi semua data!", "red");
+    return;
+  }
+
+  let status = darurat == 3 ? "Tinggi" : darurat == 2 ? "Sedang" : "Rendah";
+  let dataObj = { nama, umur, darurat, status };
+
+  if (editIndex == "-1") {
+    // Mode Tambah
+    pasien.push(dataObj);
+    queue.push(dataObj);
+    linkedList.tambah(dataObj);
+    showNotif("Pasien berhasil ditambahkan!", "green");
+  } else {
+    // Mode Edit
+    pasien[editIndex] = dataObj;
+    // Note: Untuk simplifikasi, pengeditan di array utama merefleksikan perubahan data.
+    showNotif("Data pasien berhasil diperbarui!", "green");
+    resetForm();
+  }
+
+  clearInputs();
+  updateDashboard();
+}
+
+function renderTable() {
+  let html = "";
+  pasien.forEach((p, index) => {
+    let cls = p.darurat == 3 ? "high" : p.darurat == 2 ? "medium" : "low";
+    html += `<tr>
+      <td>${p.nama}</td>
+      <td>${p.umur} Thn</td>
+      <td class='${cls}'>${p.status}</td>
+      <td>
+        <button class="btn-edit" onclick="editData(${index})">Edit</button>
+        <button class="btn-delete" onclick="hapusData(${index})">Hapus</button>
+      </td>
+    </tr>`;
+  });
+  document.getElementById("dataBody").innerHTML = html || "<tr><td colspan='4'>Tidak ada data</td></tr>";
+}
+
+function editData(index) {
+  const p = pasien[index];
+  document.getElementById("nama").value = p.nama;
+  document.getElementById("umur").value = p.umur;
+  document.getElementById("darurat").value = p.darurat;
+  document.getElementById("editIndex").value = index;
+  
+  document.getElementById("formTitle").innerText = "Edit Data Pasien";
+  document.getElementById("btnSimpan").innerText = "Update Data";
+  document.getElementById("btnBatal").style.display = "inline-block";
+}
+
+function resetForm() {
+  clearInputs();
+  document.getElementById("editIndex").value = "-1";
+  document.getElementById("formTitle").innerText = "Registrasi Pasien Baru";
+  document.getElementById("btnSimpan").innerText = "Tambah Pasien";
+  document.getElementById("btnBatal").style.display = "none";
+}
+
+function hapusData(index) {
+  if(confirm("Hapus data pasien ini?")) {
+    pasien.splice(index, 1);
+    // Kita anggap queue juga terupdate jika data dihapus dari master
+    queue = [...pasien]; 
+    updateDashboard();
+  }
+}
+
+function renderQueue() {
+  let html = queue.map(p => p.nama).join(" | ");
+  document.getElementById("queueList").innerHTML = html || "Antrian kosong";
+}
+
+function prosesQueue() {
+  if (queue.length > 0) {
+    let p = queue.shift();
+    alert("Memproses pasien: " + p.nama);
+    updateDashboard();
+  } else {
+    alert("Tidak ada antrian untuk diproses.");
+  }
+}
+
+function renderPriority() {
+  let sorted = [...pasien].sort((a,b) => b.darurat - a.darurat);
+  let html = sorted.map(p => `[Lvl ${p.darurat}] ${p.nama}`).join("<br>");
+  document.getElementById("priorityDisplay").innerHTML = html || "Kosong";
+}
+
+function clearInputs() {
+  document.getElementById("nama").value = "";
+  document.getElementById("umur").value = "";
+  document.getElementById("darurat").value = "";
+}
+
+function showNotif(msg, color) {
+  const n = document.getElementById("notif");
+  n.innerHTML = `<span style="color:${color}">${msg}</span>`;
+  setTimeout(() => n.innerHTML = "", 3000);
+}
+
+// Initial Run
+updateDashboard();
+
+</script>
+</body>
+</html>
